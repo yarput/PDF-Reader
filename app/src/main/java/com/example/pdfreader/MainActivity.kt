@@ -173,17 +173,17 @@ class MainActivity : Activity() {
         }
 
         drawer = ScrollView(this).apply {
-            visibility = View.GONE
-            isFillViewport = true
-            addView(
-                drawerContent,
-                ScrollView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
+    visibility = View.GONE
+    isFillViewport = true
+    addView(
+        drawerContent,
+        FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    )
         }
-
+        
         val drawerWidth = min(dp(320), resources.displayMetrics.widthPixels)
         root.addView(
             drawer,
