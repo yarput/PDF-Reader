@@ -60,9 +60,7 @@ class MainActivity : Activity() {
         handleIncomingIntent(intent)
     }
 
-    onAvailableSizeChanged = { _, _ ->
-    renderCurrentPage()
-    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -137,8 +135,8 @@ class MainActivity : Activity() {
                     SwipeDirection.PREVIOUS_FILE -> openAdjacentRecentFile(-1)
                 }
             }
-            onAvailableSizeChanged = {
-                renderCurrentPage()
+            onAvailableSizeChanged = { _, _ ->
+    renderCurrentPage()
             }
         }
 
