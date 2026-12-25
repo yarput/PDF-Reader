@@ -60,6 +60,9 @@ class MainActivity : Activity() {
         handleIncomingIntent(intent)
     }
 
+    onAvailableSizeChanged = { _, _ ->
+    renderCurrentPage()
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -561,22 +564,22 @@ class MainActivity : Activity() {
     }
 
     private enum class SwipeDirection {
-        NEXT_PAGE,
-        PREVIOUS_PAGE,
-        NEXT_FILE,
-        PREVIOUS_FILE
-    }
+    NEXT_PAGE,
+    PREVIOUS_PAGE,
+    NEXT_FILE,
+    PREVIOUS_FILE
+}
 
-private class PdfPageView(context: Context) : View(context) {
+    private class PdfPageView(context: Context) : View(context) {
 
     private var pageBitmap: Bitmap? = null
-    var onSwipe: ((direction: Int) -> Unit)? = null
-.   var onAvailableSizeChanged: ((width: Int, height: Int) -> Unit)? = null
+
+    var onSwipe: ((SwipeDirection) -> Unit)? = null
+    var onAvailableSizeChanged: ((Int, Int) -> Unit)? = null
 
     private var zoom = 1f
     private var offsetX = 0f
     private var offsetY = 0f
-
     private var lastTouchX = 0f
     private var lastTouchY = 0f
 
