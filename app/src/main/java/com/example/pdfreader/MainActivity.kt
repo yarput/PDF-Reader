@@ -570,6 +570,8 @@ class MainActivity : Activity() {
 private class PdfPageView(context: Context) : View(context) {
 
     private var pageBitmap: Bitmap? = null
+    private var onSwipe: ((direction: Int) -> Unit)? = null
+.   private var onAvailableSizeChanged: ((width: Int, height: Int) -> Unit)? = null
 
     private var zoom = 1f
     private var offsetX = 0f
