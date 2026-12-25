@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -566,185 +567,143 @@ class MainActivity : Activity() {
         PREVIOUS_FILE
     }
 
-    private class PdfPageView(activity: Activity) : View(activity) {
+private class PdfPageView(context: Context) : View(context) {
 
-        var onSwipe: ((SwipeDirection) -> Unit)? = null
-        var onAvailableSizeChanged: (() -> Unit)? = null
+    private var pageBitmap: Bitmap? = null
 
-        private var bitmap: Bitmap? = null
-        private var zoom = 1f
-        private var offsetX = 0f
-        private var offsetY = 0f
-        private var lastTouchX = 0f
-        private var lastTouchY = 0f
-        private var downX = 0f
-        private var downY = 0f
-        private var scaledDuringGesture = false
+    private var zoom = 1f
+    private var offsetX = 0f
+    private var offsetY = 0f
 
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.DKGRAY
-            textSize = 16f * resources.displayMetrics.scaledDensity
-            textAlign = Paint.Align.CENTER
-        }
+    private var lastTouchX = 0f
+    private var lastTouchY = 0f
 
-        private val scaleDetector = ScaleGestureDetector(
-            activity,
-            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                override fun onScale(detector: ScaleGestureDetector): Boolean {
-                    val oldZoom = zoom
-                    val newZoom = (zoom * detector.scaleFactor).coerceIn(1f, 5f)
+    private var lastPinchDistance = 0f
+    private var scaledDuringGesture = false
 
-                    if (newZoom != oldZoom) {
-                        val focusX = detector.focusX - width / 2f
-                        val focusY = detector.focusY - height / 2f
+    private val minZoom = 1f
+    private val maxZoom = 5f
 
-                        val contentX = (focusX - offsetX) / oldZoom
-                        val contentY = (focusY - offsetY) / oldZoom
-
-                        zoom = newZoom
-                        offsetX = focusX - contentX * zoom
-                        offsetY = focusY - contentY * zoom
-
-                        if (zoom <= 1f) {
-                            zoom = 1f
-                            offsetX = 0f
-                            offsetY = 0f
-                        }
-
-                        invalidate()
-                    }
-
-                    return true
-                }
-            }
-        )
-
-        fun setBitmap(newBitmap: Bitmap?) {
-            if (bitmap !== newBitmap) {
-                bitmap?.recycle()
-            }
-
-            bitmap = newBitmap
-            zoom = 1f
-            offsetX = 0f
-            offsetY = 0f
-            invalidate()
-        }
-
-        override fun onSizeChanged(
-            width: Int,
-            height: Int,
-            oldWidth: Int,
-            oldHeight: Int
-        ) {
-            super.onSizeChanged(width, height, oldWidth, oldHeight)
-            onAvailableSizeChanged?.invoke()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-
-            val pageBitmap = bitmap
-            if (pageBitmap == null) {
-                canvas.drawText(
-                    "Откройте PDF через меню ☰",
-                    width / 2f,
-                    height / 2f,
-                    textPaint
-                )
-                return
-            }
-
-            val centerX = width / 2f + offsetX
-            val centerY = height / 2f + offsetY
-
-            canvas.save()
-            canvas.translate(centerX, centerY)
-            canvas.scale(zoom, zoom)
-
-            val destination = RectF(
-                -pageBitmap.width / 2f,
-                -pageBitmap.height / 2f,
-                pageBitmap.width / 2f,
-                pageBitmap.height / 2f
-            )
-            canvas.drawBitmap(pageBitmap, null, destination, paint)
-            canvas.restore()
-        }
-
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            scaleDetector.onTouchEvent(event)
-
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    downY = event.y
-                    lastTouchX = event.x
-                    lastTouchY = event.y
-                    scaledDuringGesture = false
-                    return true
-                }
-
-                MotionEvent.ACTION_POINTER_DOWN -> {
-                    scaledDuringGesture = true
-                    return true
-                }
-
-                MotionEvent.ACTION_MOVE -> {
-                    if (event.pointerCount > 1) {
-                        scaledDuringGesture = true
-                    }
-
-                    if (zoom > 1f && event.pointerCount == 1) {
-                        val dx = event.x - lastTouchX
-                        val dy = event.y - lastTouchY
-                        offsetX += dx
-                        offsetY += dy
-                        invalidate()
-                    }
-
-                    lastTouchX = event.x
-                    lastTouchY = event.y
-                    return true
-                }
-
-                MotionEvent.ACTION_UP -> {
-                    if (!scaledDuringGesture && zoom <= 1.05f) {
-                        val dx = event.x - downX
-                        val dy = event.y - downY
-                        val threshold = 72f * resources.displayMetrics.density
-
-                        if (max(abs(dx), abs(dy)) > threshold) {
-                            if (abs(dx) > abs(dy)) {
-                                if (dx < 0) {
-                                    onSwipe?.invoke(SwipeDirection.NEXT_FILE)
-                                } else {
-                                    onSwipe?.invoke(SwipeDirection.PREVIOUS_FILE)
-                                }
-                            } else {
-                                if (dy < 0) {
-                                    onSwipe?.invoke(SwipeDirection.NEXT_PAGE)
-                                } else {
-                                    onSwipe?.invoke(SwipeDirection.PREVIOUS_PAGE)
-                                }
-                            }
-                        }
-                    }
-
-                    performClick()
-                    return true
-                }
-
-                MotionEvent.ACTION_CANCEL -> return true
-            }
-
-            return true
-        }
-
-        override fun performClick(): Boolean {
-            super.performClick()
-            return true
-        }
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val backgroundPaint = Paint().apply {
+        color = Color.WHITE
     }
+
+    fun setBitmap(bitmap: Bitmap?) {
+        pageBitmap = bitmap
+        resetZoom()
+        invalidate()
+    }
+
+    private fun resetZoom() {
+        zoom = 1f
+        offsetX = 0f
+        offsetY = 0f
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        canvas.drawColor(Color.LTGRAY)
+
+        val bitmap = pageBitmap ?: return
+        if (width == 0 || height == 0) return
+
+        // Страница вписывается в ширину элемента и сохраняет пропорции.
+        val baseScale = width.toFloat() / bitmap.width
+        val drawWidth = bitmap.width * baseScale
+        val drawHeight = bitmap.height * baseScale
+
+        val left = (width - drawWidth) / 2f
+        val top = (height - drawHeight) / 2f
+
+        canvas.save()
+        canvas.translate(offsetX, offsetY)
+        canvas.scale(zoom, zoom, width / 2f, height / 2f)
+
+        val destination = RectF(left, top, left + drawWidth, top + drawHeight)
+        canvas.drawBitmap(bitmap, null, destination, bitmapPaint)
+
+        canvas.restore()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lastTouchX = event.x
+                lastTouchY = event.y
+                scaledDuringGesture = false
+
+                // Не запрещаем родителю перехватывать вертикальный свайп:
+                // RecyclerView должен прокручивать ленту.
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 2) {
+                    lastPinchDistance = pointerDistance(event)
+                    scaledDuringGesture = true
+
+                    // Во время pinch жест принадлежит этой странице.
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount >= 2) {
+                    val newDistance = pointerDistance(event)
+
+                    if (lastPinchDistance > 0f && newDistance > 0f) {
+                        val factor = newDistance / lastPinchDistance
+                        zoom = (zoom * factor).coerceIn(minZoom, maxZoom)
+                        invalidate()
+                    }
+
+                    lastPinchDistance = newDistance
+                    scaledDuringGesture = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                } else {
+                    // Одним пальцем страницу не панорамируем.
+                    // Вертикальный жест остаётся RecyclerView для прокрутки ленты.
+                    lastTouchX = event.x
+                    lastTouchY = event.y
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                lastPinchDistance = 0f
+
+                // Если после pinch остался один палец, возвращаем жест списку.
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                lastPinchDistance = 0f
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick()
+                return true
+            }
+        }
+
+        return true
+    }
+
+    private fun pointerDistance(event: MotionEvent): Float {
+        if (event.pointerCount < 2) return 0f
+
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
 }
