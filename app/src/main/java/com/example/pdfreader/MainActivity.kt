@@ -631,71 +631,89 @@ class MainActivity : Activity() {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                lastTouchX = event.x
-                lastTouchY = event.y
-                scaledDuringGesture = false
+    val swipeThreshold = dp(60f)
 
-                // Не запрещаем родителю перехватывать вертикальный свайп:
-                // RecyclerView должен прокручивать ленту.
-                parent?.requestDisallowInterceptTouchEvent(false)
-                return true
-            }
+    when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> {
+            lastTouchX = event.x
+            lastTouchY = event.y
+            scaledDuringGesture = false
+            lastPinchDistance = 0f
 
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                if (event.pointerCount >= 2) {
-                    lastPinchDistance = pointerDistance(event)
-                    scaledDuringGesture = true
-
-                    // Во время pinch жест принадлежит этой странице.
-                    parent?.requestDisallowInterceptTouchEvent(true)
-                }
-                return true
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                if (event.pointerCount >= 2) {
-                    val newDistance = pointerDistance(event)
-
-                    if (lastPinchDistance > 0f && newDistance > 0f) {
-                        val factor = newDistance / lastPinchDistance
-                        zoom = (zoom * factor).coerceIn(minZoom, maxZoom)
-                        invalidate()
-                    }
-
-                    lastPinchDistance = newDistance
-                    scaledDuringGesture = true
-                    parent?.requestDisallowInterceptTouchEvent(true)
-                } else {
-                    // Одним пальцем страницу не панорамируем.
-                    // Вертикальный жест остаётся RecyclerView для прокрутки ленты.
-                    lastTouchX = event.x
-                    lastTouchY = event.y
-                    parent?.requestDisallowInterceptTouchEvent(false)
-                }
-                return true
-            }
-
-            MotionEvent.ACTION_POINTER_UP -> {
-                lastPinchDistance = 0f
-
-                // Если после pinch остался один палец, возвращаем жест списку.
-                parent?.requestDisallowInterceptTouchEvent(false)
-                return true
-            }
-
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                lastPinchDistance = 0f
-                parent?.requestDisallowInterceptTouchEvent(false)
-                performClick()
-                return true
-            }
+            parent?.requestDisallowInterceptTouchEvent(false)
+            return true
         }
 
-        return true
+        MotionEvent.ACTION_POINTER_DOWN -> {
+            if (event.pointerCount >= 2) {
+                lastPinchDistance = pointerDistance(event)
+                scaledDuringGesture = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            return true
+        }
+
+        MotionEvent.ACTION_MOVE -> {
+            if (event.pointerCount >= 2) {
+                val newDistance = pointerDistance(event)
+
+                if (lastPinchDistance > 0f && newDistance > 0f) {
+                    val factor = newDistance / lastPinchDistance
+                    zoom = (zoom * factor).coerceIn(minZoom, maxZoom)
+                    invalidate()
+                }
+
+                lastPinchDistance = newDistance
+                scaledDuringGesture = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            return true
+        }
+
+        MotionEvent.ACTION_POINTER_UP -> {
+            lastPinchDistance = 0f
+            parent?.requestDisallowInterceptTouchEvent(false)
+            return true
+        }
+
+        MotionEvent.ACTION_UP -> {
+            if (!scaledDuringGesture && event.pointerCount == 1) {
+                val deltaX = event.x - lastTouchX
+                val deltaY = event.y - lastTouchY
+
+                if (kotlin.math.abs(deltaX) >= swipeThreshold ||
+                    kotlin.math.abs(deltaY) >= swipeThreshold
+                ) {
+                    // Для более выраженного направления выбираем горизонтальный или вертикальный свайп.
+                    if (kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)) {
+                        onSwipe?.invoke(
+                            if (deltaX < 0) SwipeDirection.NEXT_PAGE
+                            else SwipeDirection.PREVIOUS_PAGE
+                        )
+                    } else {
+                        onSwipe?.invoke(
+                            if (deltaY < 0) SwipeDirection.NEXT_FILE
+                            else SwipeDirection.PREVIOUS_FILE
+                        )
+                    }
+                }
+            }
+
+            lastPinchDistance = 0f
+            parent?.requestDisallowInterceptTouchEvent(false)
+            performClick()
+            return true
+        }
+
+        MotionEvent.ACTION_CANCEL -> {
+            lastPinchDistance = 0f
+            parent?.requestDisallowInterceptTouchEvent(false)
+            return true
+        }
     }
 
+    return true
+    }
     private fun pointerDistance(event: MotionEvent): Float {
         if (event.pointerCount < 2) return 0f
 
