@@ -714,6 +714,10 @@ class MainActivity : Activity() {
 
     return true
     }
+
+    private fun dp(value: Float): Float =
+    value * resources.displayMetrics.density
+        
     private fun pointerDistance(event: MotionEvent): Float {
         if (event.pointerCount < 2) return 0f
 
